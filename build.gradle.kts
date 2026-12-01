@@ -1,4 +1,5 @@
 import com.github.gradle.node.npm.task.NpmTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.springframework.boot.gradle.tasks.bundling.BootBuildImage
 
 plugins {
@@ -19,6 +20,10 @@ version = gitVersion.call().toString()
 description = "Personal Toggl Timer Integrations for Gitlab"
 
 kotlin { compilerOptions { extraWarnings = true } }
+
+tasks.withType<KotlinCompile>().configureEach {
+  compilerOptions { allWarningsAsErrors = true }
+}
 
 repositories {
   mavenCentral()
