@@ -515,9 +515,9 @@ document.addEventListener(
 
 document.addEventListener('change', function (evt) {
   const target = evt.target;
-  if (
-    !(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)
-  )
+  if (!(
+    target instanceof HTMLInputElement || target instanceof HTMLSelectElement
+  ))
     return;
   if (target.matches && target.matches('.time-entry-split-mode-input')) {
     renderSplitDialog(

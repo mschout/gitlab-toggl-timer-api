@@ -82,7 +82,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.restclient.RestTemplateBuilder
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
@@ -276,8 +275,6 @@ class SecurityConfigWebMvcTest(
         }
 
     @Bean fun clock(): Clock = Clock.fixed(Instant.parse("2026-09-03T20:00:00Z"), ZoneOffset.UTC)
-
-    @Bean fun restTemplateBuilder(): RestTemplateBuilder = RestTemplateBuilder()
 
     @Bean
     fun userRepository(): UserRepository =
