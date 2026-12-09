@@ -401,9 +401,16 @@ dl.row dt {
   transition: background-color 120ms ease;
 }
 
+/* The project picker can be replaced without replacing the row. */
+.time-entry-row:has(.time-entry-add-project) {
+  --project-color: var(--bs-warning-border-subtle);
+  --time-entry-hover-bg: var(--bs-warning-bg-subtle);
+  background-color: color-mix(in srgb, var(--bs-warning-bg-subtle) 45%, var(--bs-body-bg));
+}
+
 .time-entry-row:hover,
 .time-entry-row:focus-within {
-  background: var(--bs-tertiary-bg);
+  background-color: var(--time-entry-hover-bg, var(--bs-tertiary-bg));
 }
 
 .time-entry-row + .time-entry-row {
@@ -488,6 +495,10 @@ dl.row dt {
 
 .time-entry-project-name {
   color: var(--project-color);
+}
+
+.time-entry-row .time-entry-add-project {
+  color: var(--bs-warning-text-emphasis);
 }
 
 .time-entry-project-trigger > .time-entry-separator:not(:first-child) {

@@ -12,7 +12,7 @@
         type="button"
         class="time-entry-project-trigger"
         th:attr="aria-controls=|time-entry-project-dialog-${projectPicker.togglId}|,
-                 aria-label=|Change project for time entry ${projectPicker.togglId}|"
+                 aria-label=|${projectPicker.projectName == null ? 'Add' : 'Change'} project for time entry ${projectPicker.togglId}|"
         aria-haspopup="dialog"
       >
         <span class="time-entry-separator" aria-hidden="true">•</span>
@@ -23,7 +23,10 @@
         >
           Project
         </span>
-        <span th:if="${projectPicker.projectName == null}" class="fst-italic">Add project</span>
+        <span
+          th:if="${projectPicker.projectName == null}"
+          class="time-entry-add-project fst-italic"
+        >Add project</span>
         <th:block th:if="${projectPicker.clientName != null}">
           <span class="time-entry-separator" aria-hidden="true">•</span>
           <span th:text="${projectPicker.clientName}">Client</span>
