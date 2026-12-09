@@ -311,8 +311,20 @@ class TimerWebController(
       @PathVariable togglId: Long,
       model: Model,
       response: HttpServletResponse,
+  ): String = renderTimerReplacement(timeEntryRestartService.restart(togglId), model, response)
+
+  @PostMapping("/running/{togglId}/start-new")
+  fun startNewTimer(
+      @PathVariable togglId: Long,
+      model: Model,
+      response: HttpServletResponse,
+  ): String = renderTimerReplacement(togglService.startNewTimer(togglId), model, response)
+
+  private fun renderTimerReplacement(
+      outcome: TimeEntryRestartOutcome,
+      model: Model,
+      response: HttpServletResponse,
   ): String {
-    val outcome = timeEntryRestartService.restart(togglId)
     val notification =
         when (outcome) {
           is TimeEntryRestartOutcome.Started -> {
