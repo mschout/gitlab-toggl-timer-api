@@ -134,6 +134,7 @@ class SecurityConfigWebMvcTest(
     @Autowired val mvc: MockMvc,
     @Autowired val resourceUrlProvider: ResourceUrlProvider,
     @Autowired val timerService: TimerService,
+    @Autowired val togglService: TogglService,
     @Autowired val timeEntryHistoryService: TimeEntryHistoryService,
     @Autowired val timeEntryDescriptionService: TimeEntryDescriptionService,
     @Autowired val timeEntryDeletionService: TimeEntryDeletionService,
@@ -606,6 +607,8 @@ class SecurityConfigWebMvcTest(
         .andExpect(content().string(containsString("Courtio")))
         .andExpect(content().string(containsString("hx-post=\"/timer/stop\"")))
         .andExpect(content().string(containsString("aria-label=\"Stop timer\"")))
+        .andExpect(content().string(containsString("hx-post=\"/timer/running/321/start-new\"")))
+        .andExpect(content().string(containsString(">Start new timer</button>")))
         .andExpect(
             content()
                 .string(
@@ -820,6 +823,7 @@ class SecurityConfigWebMvcTest(
         )
         .andExpect(status().isOk)
         .andExpect(content().string(containsString("aria-label=\"Stopped timer\"")))
+        .andExpect(content().string(not(containsString("Start new timer"))))
         .andExpect(content().string(containsString("placeholder=\"What are you working on?\"")))
         .andExpect(content().string(containsString("name=\"workspaceId\"")))
         .andExpect(content().string(containsString("value=\"7\"")))
@@ -897,6 +901,60 @@ class SecurityConfigWebMvcTest(
         .andExpect(status().isOk)
         .andExpect(content().string(containsString("value=\"Updated\"")))
         .andExpect(content().string(not(containsString("time-entry-description-error"))))
+  }
+
+  @Test
+  fun `authenticated start new timer replaces the toolbar and refreshes history and totals`() {
+    every { togglService.startNewTimer(321L) } returns
+        TimeEntryRestartOutcome.Started(
+            StartTimerResult(
+                togglId = 987L,
+                startTime = Instant.parse("2026-09-05T16:00:00Z"),
+                projectName = null,
+                description = null,
+            )
+        )
+    every { timeEntryProjectService.currentPicker(987L) } returns
+        TimeEntryProjectPickerView(
+            togglId = 987L,
+            projectName = null,
+            clientName = null,
+            projectColor = null,
+        )
+
+    mvc.perform(
+            post("/timer/running/321/start-new")
+                .with(user("alice@example.com").roles("USER"))
+                .with(csrf())
+        )
+        .andExpect(status().isOk)
+        .andExpect(content().string(containsString("aria-label=\"Running timer\"")))
+        .andExpect(content().string(containsString("data-started-at=\"2026-09-05T16:00:00Z\"")))
+        .andExpect(content().string(containsString("hx-post=\"/timer/running/987/start-new\"")))
+        .andExpect(header().string("HX-Trigger", "timeEntriesChanged, timeTotalsChanged"))
+  }
+
+  @Test
+  fun `start new timer renders the stopped toolbar when the replacement cannot start`() {
+    val message = "The previous timer was stopped, but the new timer could not start."
+    every { togglService.startNewTimer(321L) } returns
+        TimeEntryRestartOutcome.StartFailed(message = message, timerStateChanged = true)
+
+    mvc.perform(
+            post("/timer/running/321/start-new")
+                .with(user("alice@example.com").roles("USER"))
+                .with(csrf())
+        )
+        .andExpect(status().isOk)
+        .andExpect(content().string(containsString("aria-label=\"Stopped timer\"")))
+        .andExpect(content().string(containsString(message)))
+        .andExpect(header().string("HX-Trigger", "timeEntriesChanged, timeTotalsChanged"))
+  }
+
+  @Test
+  fun `start new timer requires CSRF`() {
+    mvc.perform(post("/timer/running/321/start-new").with(user("alice@example.com").roles("USER")))
+        .andExpect(status().isForbidden)
   }
 
   @Test

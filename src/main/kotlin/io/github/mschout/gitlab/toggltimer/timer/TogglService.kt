@@ -159,20 +159,40 @@ class TogglService(
   }
 
   /** Stops any running timer and starts a new entry from the supplied historical metadata. */
-  fun restartTimer(project: TogglProject?, request: RestartTimerRequest): TimeEntryRestartOutcome {
+  fun restartTimer(project: TogglProject?, request: RestartTimerRequest): TimeEntryRestartOutcome =
+      replaceTimer(project) { request }
+
+  /** Replaces the displayed timer with a blank entry in the same workspace. */
+  fun startNewTimer(expectedRunningId: Long): TimeEntryRestartOutcome =
+      replaceTimer(project = null) { current ->
+        current
+            ?.takeIf { it.id == expectedRunningId }
+            ?.workspaceId
+            ?.let { RestartTimerRequest(workspaceId = it, projectId = null, description = null) }
+      }
+
+  private fun replaceTimer(
+      project: TogglProject?,
+      replacementFor: (TogglTimeEntry?) -> RestartTimerRequest?,
+  ): TimeEntryRestartOutcome {
     val client = togglClient()
     val current =
         try {
-          client.getCurrentTimeEntry()
+          client.getCurrentTimeEntry()?.takeIf { it.duration < 0 }
         } catch (exception: Exception) {
           logger.warn(exception) { "Failed to check the current Toggl timer before restarting" }
           return TimeEntryRestartOutcome.StopFailed(
               "Could not check the current Toggl timer. Nothing was changed."
           )
         }
+    val request =
+        replacementFor(current)
+            ?: return TimeEntryRestartOutcome.Rejected(
+                "The current timer is no longer available to replace. Check the timer and try again."
+            )
 
     var timerStateChanged = false
-    if (current != null && current.duration < 0) {
+    if (current != null) {
       val workspaceId = current.workspaceId
       val entryId = current.id
       if (workspaceId == null || entryId == null) {
@@ -207,13 +227,13 @@ class TogglService(
         try {
           client.createTimeEntry(request.workspaceId, newEntry)
         } catch (exception: Exception) {
-          logger.warn(exception) { "Failed to restart Toggl timer from a recent entry" }
+          logger.warn(exception) { "Failed to start the replacement Toggl timer" }
           return TimeEntryRestartOutcome.StartFailed(
               message =
                   if (timerStateChanged) {
-                    "The previous timer was stopped, but the selected timer could not start."
+                    "The previous timer was stopped, but the new timer could not start."
                   } else {
-                    "The selected timer could not start."
+                    "The new timer could not start."
                   },
               timerStateChanged = timerStateChanged,
           )

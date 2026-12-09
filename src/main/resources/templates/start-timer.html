@@ -6,7 +6,11 @@
 >
   <body>
     <main>
-      <div th:replace="~{::result-card}" th:remove="tag"></div>
+      <div id="result" class="mb-2">
+        <div th:replace="~{::result-card}" th:remove="tag"></div>
+      </div>
+
+      <div id="timer-notifications" aria-live="polite" aria-atomic="true"></div>
 
       <div th:replace="~{timer-index :: time-totals}" th:remove="tag"></div>
 
@@ -56,17 +60,30 @@
         </th:block>
       </div>
 
-      <button
-        type="button"
-        class="btn btn-danger running-timer-action running-timer-stop"
-        hx-post="/timer/stop"
-        hx-target="#result"
-        hx-swap="innerHTML"
-        aria-label="Stop timer"
-        title="Stop timer"
-      >
-        <i class="bi bi-stop-fill" aria-hidden="true"></i>
-      </button>
+      <div class="running-timer-controls">
+        <button
+          type="button"
+          class="btn btn-outline-primary btn-sm running-timer-new"
+          th:attr="hx-post=@{/timer/running/{togglId}/start-new(togglId=${runningTimer.actions.togglId})}"
+          hx-target="#result"
+          hx-swap="outerHTML"
+          hx-sync="closest .running-timer-controls:drop"
+          hx-disable=".running-timer-controls > button"
+        >Start new timer</button>
+        <button
+          type="button"
+          class="btn btn-danger running-timer-action running-timer-stop"
+          hx-post="/timer/stop"
+          hx-target="#result"
+          hx-swap="innerHTML"
+          hx-sync="closest .running-timer-controls:drop"
+          hx-disable=".running-timer-controls > button"
+          aria-label="Stop timer"
+          title="Stop timer"
+        >
+          <i class="bi bi-stop-fill" aria-hidden="true"></i>
+        </button>
+      </div>
 
       <div class="running-timer-actions-slot">
         <th:block

@@ -65,6 +65,61 @@ class TogglServiceTest {
   }
 
   @Test
+  fun `startNewTimer saves the current entry and starts a blank entry in its workspace`() {
+    val current =
+        TogglTimeEntry(
+            id = 321L,
+            workspaceId = 8L,
+            projectId = 99L,
+            description = "Previous work",
+            start = Instant.parse("2026-09-05T11:00:00Z"),
+            duration = -1L,
+        )
+    val stopped = current.copy(stop = Instant.parse("2026-09-05T12:00:00Z"), duration = 3_600L)
+    val replacement = slot<TogglTimeEntry>()
+    every { togglClient.getCurrentTimeEntry() } returns current
+    every { togglClient.stopTimeEntry(workspaceId = 8L, timeEntryId = 321L) } returns stopped
+    every { togglClient.createTimeEntry(8L, capture(replacement)) } answers
+        {
+          replacement.captured.copy(id = 555L)
+        }
+
+    service.startNewTimer(expectedRunningId = 321L) shouldBe
+        TimeEntryRestartOutcome.Started(
+            StartTimerResult(
+                togglId = 555L,
+                startTime = requireNotNull(replacement.captured.start),
+                projectName = null,
+                description = null,
+            )
+        )
+
+    replacement.captured.projectId.shouldBeNull()
+    replacement.captured.description.shouldBeNull()
+    replacement.captured.duration shouldBe -1L
+    verifyOrder {
+      togglClient.stopTimeEntry(workspaceId = 8L, timeEntryId = 321L)
+      togglSyncService.upsertTimeEntry(42L, stopped)
+      togglClient.createTimeEntry(8L, any())
+      togglSyncService.upsertTimeEntry(42L, replacement.captured.copy(id = 555L))
+    }
+  }
+
+  @Test
+  fun `startNewTimer rejects a stale request without stopping the replacement timer`() {
+    every { togglClient.getCurrentTimeEntry() } returns
+        TogglTimeEntry(id = 555L, workspaceId = 8L, duration = -1L)
+
+    service.startNewTimer(expectedRunningId = 321L) shouldBe
+        TimeEntryRestartOutcome.Rejected(
+            "The current timer is no longer available to replace. Check the timer and try again."
+        )
+
+    verify(exactly = 0) { togglClient.stopTimeEntry(any(), any()) }
+    verify(exactly = 0) { togglClient.createTimeEntry(any(), any()) }
+  }
+
+  @Test
   fun `restartTimer stops the current timer before creating and synchronizing the replacement`() {
     val current =
         TogglTimeEntry(
@@ -150,7 +205,7 @@ class TogglServiceTest {
 
     service.restartTimer(null, RestartTimerRequest(7L, null, "Work")) shouldBe
         TimeEntryRestartOutcome.StartFailed(
-            message = "The previous timer was stopped, but the selected timer could not start.",
+            message = "The previous timer was stopped, but the new timer could not start.",
             timerStateChanged = true,
         )
 
@@ -164,7 +219,7 @@ class TogglServiceTest {
 
     service.restartTimer(null, RestartTimerRequest(7L, null, "Work")) shouldBe
         TimeEntryRestartOutcome.StartFailed(
-            message = "The selected timer could not start.",
+            message = "The new timer could not start.",
             timerStateChanged = false,
         )
 
